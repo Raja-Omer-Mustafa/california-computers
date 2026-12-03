@@ -3435,7 +3435,8 @@ class TransactionUtil extends Util
                             ->get()
                             ->toArray();
 
-                $sell_purchases = $sell_purchases + $deleted_sell_purchases;
+                //array_merge, not +: both arrays are 0-indexed and + would drop the deleted lines
+                $sell_purchases = array_merge($sell_purchases, $deleted_sell_purchases);
             }
 
             //TODO: Optimize the query to take our of loop.
@@ -3553,8 +3554,10 @@ class TransactionUtil extends Util
                 $row->save();
                 $decrement_qty = 0;
             } else {
+                //Only this mapping row's quantity is released from its purchase line;
+                //the remainder is released from the next mapping rows
                 PurchaseLine::where('id', $row->purchase_line_id)
-                    ->decrement('quantity_sold', $decrement_qty);
+                    ->decrement('quantity_sold', $row_quantity);
                 $row->delete();
             }
 
