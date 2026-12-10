@@ -3266,19 +3266,53 @@ class TransactionUtil extends Util
         $transaction->payment_status = $this->updatePaymentStatus($transaction->id, $transaction->final_total);
         $this->activityLog($transaction, 'payment_edited', $transaction_before);
 
-        //Re-distribute released amounts among the paying contact's due transactions
-        foreach ($released as $parent_id => $amount) {
+        $this->redistributeBulkPaymentAmounts($released, $transaction->type);
+
+        return $released;
+    }
+
+    /**
+     * Amounts of bulk ("pay contact due") payments allocated to a transaction,
+     * grouped by parent payment. Call before deleting the transaction: its
+     * payment lines are removed with it (FK cascade), and the returned amounts
+     * must then be passed to redistributeBulkPaymentAmounts() so the contact's
+     * money is not lost.
+     *
+     * @param  int  $transaction_id
+     * @return array parent payment id => amount
+     */
+    public function getBulkPaymentAllocations($transaction_id)
+    {
+        return TransactionPayment::where('transaction_id', $transaction_id)
+                    ->whereNotNull('parent_id')
+                    ->where('is_return', 0)
+                    ->groupBy('parent_id')
+                    ->select('parent_id', DB::raw('SUM(amount) as amount'))
+                    ->pluck('amount', 'parent_id')
+                    ->toArray();
+    }
+
+    /**
+     * Distributes amounts taken back from bulk payments among the paying
+     * contact's due transactions; whatever is left is added to the contact's
+     * advance balance.
+     *
+     * @param  array  $amounts parent payment id => amount
+     * @param  string  $type sell or purchase
+     * @return void
+     */
+    public function redistributeBulkPaymentAmounts($amounts, $type)
+    {
+        foreach ($amounts as $parent_id => $amount) {
             $parent_payment = TransactionPayment::find($parent_id);
-            if (empty($parent_payment) || empty($parent_payment->payment_for)) {
+            if (empty($parent_payment) || empty($parent_payment->payment_for) || $amount <= 0) {
                 continue;
             }
-            $excess_amount = $this->payAtOnce($parent_payment, $transaction->type, $amount);
+            $excess_amount = $this->payAtOnce($parent_payment, $type, $amount);
             if ($excess_amount > 0) {
                 $this->updateContactBalance($parent_payment->payment_for, $excess_amount);
             }
         }
-
-        return $released;
     }
 
     /**
@@ -4952,6 +4986,7 @@ class TransactionUtil extends Util
             } else {
                 $business = Business::findOrFail($business_id);
                 $transaction_payments = $transaction->payment_lines;
+                $bulk_payment_allocations = $transaction->type == 'sell' ? $this->getBulkPaymentAllocations($transaction->id) : [];
                 $deleted_sell_lines = $transaction->sell_lines;
                 $deleted_sell_lines_ids = $deleted_sell_lines->pluck('id')->toArray();
                 $this->deleteSellLines(
@@ -4983,6 +5018,9 @@ class TransactionUtil extends Util
                 foreach ($transaction_payments as $payment) {
                     event(new TransactionPaymentDeleted($payment));
                 }
+
+                //Give bulk payment amounts that were allocated to this sale back to the customer
+                $this->redistributeBulkPaymentAmounts($bulk_payment_allocations, 'sell');
             }
         }
 

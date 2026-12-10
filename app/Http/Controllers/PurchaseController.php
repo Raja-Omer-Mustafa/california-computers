@@ -817,6 +817,7 @@ class PurchaseController extends Controller
                 }
 
                 $delete_purchase_lines = $transaction->purchase_lines;
+                $bulk_payment_allocations = $this->transactionUtil->getBulkPaymentAllocations($transaction->id);
                 DB::beginTransaction();
 
                 $log_properities = [
@@ -853,6 +854,9 @@ class PurchaseController extends Controller
 
                 //Delete account transactions
                 AccountTransaction::where('transaction_id', $id)->delete();
+
+                //Give bulk payment amounts that were allocated to this purchase back to the supplier
+                $this->transactionUtil->redistributeBulkPaymentAmounts($bulk_payment_allocations, 'purchase');
 
                 PurchaseCreatedOrModified::dispatch($transaction, true);
 
