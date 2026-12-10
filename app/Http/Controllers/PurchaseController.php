@@ -731,6 +731,11 @@ class PurchaseController extends Controller
             $payment_status = $this->transactionUtil->updatePaymentStatus($transaction->id);
             $transaction->payment_status = $payment_status;
 
+            //Supplier changed or total reduced: move bulk payment allocations that no longer fit
+            if (! empty($this->transactionUtil->releaseMisallocatedBulkPayments($transaction))) {
+                $transaction->payment_status = Transaction::where('id', $transaction->id)->value('payment_status');
+            }
+
             $purchases = $request->input('purchases');
 
             $delete_purchase_lines = $this->productUtil->createOrUpdatePurchaseLines($transaction, $purchases, $currency_details, $enable_product_editing, $before_status);
@@ -812,6 +817,7 @@ class PurchaseController extends Controller
                 }
 
                 $delete_purchase_lines = $transaction->purchase_lines;
+                $bulk_payment_allocations = $this->transactionUtil->getBulkPaymentAllocations($transaction->id);
                 DB::beginTransaction();
 
                 $log_properities = [
@@ -848,6 +854,9 @@ class PurchaseController extends Controller
 
                 //Delete account transactions
                 AccountTransaction::where('transaction_id', $id)->delete();
+
+                //Give bulk payment amounts that were allocated to this purchase back to the supplier
+                $this->transactionUtil->redistributeBulkPaymentAmounts($bulk_payment_allocations, 'purchase');
 
                 PurchaseCreatedOrModified::dispatch($transaction, true);
 
