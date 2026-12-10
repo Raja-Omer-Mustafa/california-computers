@@ -3081,9 +3081,10 @@ class TransactionUtil extends Util
      * Pay contact due at once
      *
      * @param  obj  $parent_payment, string $type
-     * @return void
+     * @param  float|null  $amount Amount to distribute; defaults to the full parent payment amount
+     * @return float Amount left undistributed
      */
-    public function payAtOnce($parent_payment, $type)
+    public function payAtOnce($parent_payment, $type, $amount = null)
     {
 
         //Get all unpaid transaction for the contact
@@ -3099,7 +3100,7 @@ class TransactionUtil extends Util
                                 ->orderBy('transaction_date', 'asc')
                                 ->get();
 
-        $total_amount = $parent_payment->amount;
+        $total_amount = $amount ?? $parent_payment->amount;
 
         $tranaction_payments = [];
         if ($due_transactions->count()) {
@@ -3184,6 +3185,100 @@ class TransactionUtil extends Util
         }
 
         return $total_amount;
+    }
+
+    /**
+     * Releases bulk ("pay contact due") payment allocations that no longer fit a
+     * sell or purchase after it was edited, and re-distributes them to the
+     * paying contact's other due transactions (leftover becomes advance balance).
+     *
+     * Two situations are handled:
+     *  - The transaction's contact was changed after a bulk payment of the old
+     *    contact was allocated to it: that allocation belongs to the old contact.
+     *  - The transaction total was reduced below the amount allocated to it from
+     *    bulk payments: the excess is released, latest allocation first.
+     *
+     * Only child payments (parent_id set) are touched. Their parent payment keeps
+     * its amount, so the money received from the contact is unchanged.
+     *
+     * @param  \App\Transaction  $transaction
+     * @param  bool  $dry_run  Only calculate, change nothing
+     * @return array parent payment id => released amount
+     */
+    public function releaseMisallocatedBulkPayments($transaction, $dry_run = false)
+    {
+        if (! in_array($transaction->type, ['sell', 'purchase']) || $transaction->status == 'draft') {
+            return [];
+        }
+
+        $child_payments = TransactionPayment::where('transaction_id', $transaction->id)
+                                ->whereNotNull('parent_id')
+                                ->where('is_return', 0)
+                                ->orderBy('paid_on', 'desc')
+                                ->orderBy('id', 'desc')
+                                ->get();
+
+        if ($child_payments->isEmpty()) {
+            return [];
+        }
+
+        $released = [];
+        $release = function ($payment, $amount) use (&$released, $dry_run) {
+            $released[$payment->parent_id] = ($released[$payment->parent_id] ?? 0) + $amount;
+            if ($dry_run) {
+                return;
+            }
+            if ($amount >= $payment->amount) {
+                $payment->delete();
+            } else {
+                $payment->amount -= $amount;
+                $payment->save();
+            }
+        };
+
+        //Allocations from another contact's bulk payment
+        $remaining = collect();
+        foreach ($child_payments as $payment) {
+            if (! empty($payment->payment_for) && $payment->payment_for != $transaction->contact_id) {
+                $release($payment, $payment->amount);
+            } else {
+                $remaining->push($payment);
+            }
+        }
+
+        //Allocations above the transaction total
+        $total_paid = $this->getTotalPaid($transaction->id) - array_sum($released);
+        $excess = round($total_paid - $transaction->final_total, 4);
+        foreach ($remaining as $payment) {
+            if ($excess <= 0) {
+                break;
+            }
+            $amount = min($excess, $payment->amount);
+            $release($payment, $amount);
+            $excess = round($excess - $amount, 4);
+        }
+
+        if (empty($released) || $dry_run) {
+            return $released;
+        }
+
+        $transaction_before = $transaction->replicate();
+        $transaction->payment_status = $this->updatePaymentStatus($transaction->id, $transaction->final_total);
+        $this->activityLog($transaction, 'payment_edited', $transaction_before);
+
+        //Re-distribute released amounts among the paying contact's due transactions
+        foreach ($released as $parent_id => $amount) {
+            $parent_payment = TransactionPayment::find($parent_id);
+            if (empty($parent_payment) || empty($parent_payment->payment_for)) {
+                continue;
+            }
+            $excess_amount = $this->payAtOnce($parent_payment, $transaction->type, $amount);
+            if ($excess_amount > 0) {
+                $this->updateContactBalance($parent_payment->payment_for, $excess_amount);
+            }
+        }
+
+        return $released;
     }
 
     /**

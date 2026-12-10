@@ -1375,6 +1375,11 @@ class SellPosController extends Controller
                     $payment_status = $this->transactionUtil->updatePaymentStatus($transaction->id, $transaction->final_total);
                     $transaction->payment_status = $payment_status;
 
+                    //Customer changed or total reduced: move bulk payment allocations that no longer fit
+                    if (! empty($this->transactionUtil->releaseMisallocatedBulkPayments($transaction))) {
+                        $transaction->payment_status = Transaction::where('id', $transaction->id)->value('payment_status');
+                    }
+
                     //Update product stock
                     $this->productUtil->adjustProductStockForInvoice($status_before, $transaction, $input);
 
