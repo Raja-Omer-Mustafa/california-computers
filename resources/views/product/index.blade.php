@@ -660,6 +660,12 @@
                             searchable: false
                         });
                         stock_report_cols.push({
+                            data: 'avg_purchase_price',
+                            name: 'avg_purchase_price',
+                            searchable: false,
+                            orderable: false
+                        });
+                        stock_report_cols.push({
                             data: 'stock_value_by_sale_price',
                             name: 'stock_value_by_sale_price',
                             searchable: false,
