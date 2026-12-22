@@ -113,6 +113,7 @@ $(document).ready(function() {
         ];
         if ($('th.stock_price').length) {
             stock_report_cols.push({ data: 'stock_price', name: 'stock_price', searchable: false });
+            stock_report_cols.push({ data: 'avg_purchase_price', name: 'avg_purchase_price', searchable: false, orderable: false });
             stock_report_cols.push({ data: 'stock_value_by_sale_price', name: 'stock_value_by_sale_price', searchable: false, orderable: false });
             stock_report_cols.push({ data: 'potential_profit', name: 'potential_profit', searchable: false, orderable: false });
         }
@@ -806,7 +807,6 @@ $(document).ready(function() {
             { data: 'purchase_qty', name: 'purchase_lines.quantity' },
             { data: 'quantity_adjusted', name: 'purchase_lines.quantity_adjusted' },
             { data: 'unit_purchase_price', name: 'purchase_lines.purchase_price_inc_tax' },
-            { data: 'avg_purchase_price', name: 'avg_purchase_price', searchable: false },
             { data: 'subtotal', name: 'subtotal', searchable: false },
         ],
         fnDrawCallback: function(oSettings) {
