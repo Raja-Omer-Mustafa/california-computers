@@ -484,6 +484,18 @@ class TransactionPaymentController extends Controller
                 DB::raw("SUM(IF(t.type = 'opening_balance', final_total, 0)) as opening_balance"),
                 DB::raw("SUM(IF(t.type = 'opening_balance', (SELECT SUM(amount) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as opening_balance_paid")
             );
+
+            //Returns and ledger discounts reduce the due, same as in contact ledger
+            $is_net_due = in_array($due_payment_type, ['purchase', 'sell']);
+            if ($is_net_due) {
+                $return_type = $due_payment_type.'_return';
+                $discount_type = $due_payment_type.'_discount';
+                $query->addSelect(
+                    DB::raw("COALESCE(SUM(IF(t.type = '$return_type', final_total, 0)), 0) as total_return"),
+                    DB::raw("COALESCE(SUM(IF(t.type = '$return_type', (SELECT SUM(amount) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)), 0) as total_return_paid"),
+                    DB::raw("COALESCE(SUM(IF(t.type = 'ledger_discount' AND t.sub_type = '$discount_type', final_total, 0)), 0) as total_ledger_discount")
+                );
+            }
             $contact_details = $query->first();
 
             $payment_line = new TransactionPayment();
@@ -508,7 +520,13 @@ class TransactionPaymentController extends Controller
             $contact_details->opening_balance = ! empty($contact_details->opening_balance) ? $contact_details->opening_balance : 0;
             $contact_details->opening_balance_paid = ! empty($contact_details->opening_balance_paid) ? $contact_details->opening_balance_paid : 0;
             $ob_due = $contact_details->opening_balance - $contact_details->opening_balance_paid;
-            if ($ob_due > 0) {
+            $net_due = null;
+            if ($is_net_due) {
+                $net_due = $payment_line->amount + $ob_due
+                    - ($contact_details->total_return - $contact_details->total_return_paid)
+                    - $contact_details->total_ledger_discount;
+                $payment_line->amount = max(0, $net_due);
+            } elseif ($ob_due > 0) {
                 $payment_line->amount += $ob_due;
             }
 
@@ -525,7 +543,7 @@ class TransactionPaymentController extends Controller
             $accounts = $this->moduleUtil->accountsDropdown($business_id, true);
 
             return view('transaction_payment.pay_supplier_due_modal')
-                        ->with(compact('contact_details', 'payment_types', 'payment_line', 'due_payment_type', 'ob_due', 'amount_formated', 'accounts'));
+                        ->with(compact('contact_details', 'payment_types', 'payment_line', 'due_payment_type', 'ob_due', 'net_due', 'amount_formated', 'accounts'));
         }
     }
 
