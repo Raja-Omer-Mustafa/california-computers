@@ -112,7 +112,7 @@ class ContactController extends Controller
         $contact = $this->contactUtil->getContactQuery($business_id, 'supplier');
 
         if (request()->has('has_purchase_due')) {
-            $contact->havingRaw('(total_purchase - purchase_paid) > 0');
+            $contact->havingRaw('(total_purchase - COALESCE(purchase_paid, 0) - total_ledger_discount_purchase - (total_purchase_return - COALESCE(purchase_return_paid, 0)) + (opening_balance - COALESCE(opening_balance_paid, 0))) > 0');
         }
 
         if (request()->has('has_purchase_return')) {
@@ -138,10 +138,14 @@ class ContactController extends Controller
 
         return Datatables::of($contact)
             ->addColumn('address', '{{implode(", ", array_filter([$address_line_1, $address_line_2, $city, $state, $country, $zip_code]))}}')
-            ->addColumn(
-                'due',
-                '<span class="contact_due" data-orig-value="{{$total_purchase - $purchase_paid - $total_ledger_discount}}" data-highlight=false>@format_currency($total_purchase - $purchase_paid - $total_ledger_discount)</span>'
-            )
+            ->addColumn('due', function ($row) {
+                //Net due, same as balance due in contact ledger
+                $due = ($row->total_purchase - $row->purchase_paid - $row->total_ledger_discount_purchase)
+                    - ($row->total_purchase_return - $row->purchase_return_paid)
+                    + ($row->opening_balance - $row->opening_balance_paid);
+
+                return '<span class="contact_due" data-orig-value="'.$due.'" data-highlight=false>'.$this->transactionUtil->num_f($due, true).'</span>';
+            })
             ->addColumn(
                 'return_due',
                 '<span class="return_due" data-orig-value="{{$total_purchase_return - $purchase_return_paid}}" data-highlight=false>@format_currency($total_purchase_return - $purchase_return_paid)'
