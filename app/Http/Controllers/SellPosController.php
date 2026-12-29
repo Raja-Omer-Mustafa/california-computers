@@ -556,6 +556,13 @@ class SellPosController extends Controller
                         $this->cashRegisterUtil->addSellPayments($transaction, $input['payment']);
                     }
 
+                    //Pay the remaining due from customer's advance balance
+                    $advance_payment = $this->transactionUtil->payDueFromAdvanceBalance($transaction, $user_id);
+                    if (!empty($advance_payment) && !$is_direct_sale && $this->cashRegisterUtil->countOpenedRegister() > 0) {
+                        $advance_payment['amount'] = $this->transactionUtil->num_f($advance_payment['amount']);
+                        $this->cashRegisterUtil->addSellPayments($transaction, [$advance_payment]);
+                    }
+
                     //Update payment status
                     $payment_status = $this->transactionUtil->updatePaymentStatus($transaction->id, $transaction->final_total);
 
@@ -1378,6 +1385,16 @@ class SellPosController extends Controller
                     //Customer changed or total reduced: move bulk payment allocations that no longer fit
                     if (! empty($this->transactionUtil->releaseMisallocatedBulkPayments($transaction))) {
                         $transaction->payment_status = Transaction::where('id', $transaction->id)->value('payment_status');
+                    }
+
+                    //Pay the remaining due (e.g. total increased or draft finalized) from customer's advance balance
+                    $advance_payment = $this->transactionUtil->payDueFromAdvanceBalance($transaction, $user_id);
+                    if (! empty($advance_payment)) {
+                        if (! $is_direct_sale && $this->cashRegisterUtil->countOpenedRegister() > 0) {
+                            $advance_payment['amount'] = $this->transactionUtil->num_f($advance_payment['amount']);
+                            $this->cashRegisterUtil->addSellPayments($transaction, [$advance_payment]);
+                        }
+                        $transaction->payment_status = $this->transactionUtil->updatePaymentStatus($transaction->id, $transaction->final_total);
                     }
 
                     //Update product stock

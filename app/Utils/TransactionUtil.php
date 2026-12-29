@@ -3188,6 +3188,77 @@ class TransactionUtil extends Util
     }
 
     /**
+     * Pays what is left due on a final sell from the customer's advance balance.
+     *
+     * @param  object  $transaction
+     * @param  int  $user_id
+     * @return array payment line added (method, amount), empty if none
+     */
+    public function payDueFromAdvanceBalance($transaction, $user_id = null)
+    {
+        if ($transaction->type != 'sell' || $transaction->status != 'final' || ! empty($transaction->is_suspend) || empty($transaction->contact_id)) {
+            return [];
+        }
+
+        $balance = (float) Contact::where('id', $transaction->contact_id)->value('balance');
+        $due = $transaction->final_total - $this->getTotalPaid($transaction->id);
+        $amount = round(min($due, $balance), 4);
+        if ($amount <= 0) {
+            return [];
+        }
+
+        //Not createOrUpdatePaymentLines(): it deletes the payment lines it is not given
+        $ref_count = $this->setAndGetReferenceCount('sell_payment', $transaction->business_id);
+        $payment_data = [
+            'amount' => $amount,
+            'method' => 'advance',
+            'business_id' => $transaction->business_id,
+            'is_return' => 0,
+            'paid_on' => $transaction->transaction_date,
+            'created_by' => empty($user_id) ? auth()->user()->id : $user_id,
+            'payment_for' => $transaction->contact_id,
+            'payment_ref_no' => $this->generateReferenceNumber('sell_payment', $ref_count, $transaction->business_id),
+        ];
+        $payment = $transaction->payment_lines()->create($payment_data);
+
+        //Deducts the amount from the contact's advance balance (AddAccountTransaction)
+        $payment_data['transaction_type'] = $transaction->type;
+        event(new TransactionPaymentAdded($payment, $payment_data));
+
+        return ['method' => 'advance', 'amount' => $amount];
+    }
+
+    /**
+     * Total due of the transactions payAtOnce() would pay for the contact.
+     *
+     * @param  int  $contact_id
+     * @param  string  $type sell or purchase
+     * @return float
+     */
+    public function getContactDueForPayAtOnce($contact_id, $type)
+    {
+        $types = $type == 'purchase_return' ? [$type] : ['opening_balance', $type];
+
+        $due_transactions = Transaction::where('contact_id', $contact_id)
+                                ->whereIn('type', $types)
+                                ->where('payment_status', '!=', 'paid')
+                                ->get();
+
+        $total_due = 0;
+        foreach ($due_transactions as $transaction) {
+            if ($transaction->type == 'sell' && $transaction->status != 'final') {
+                continue;
+            }
+            $due = $transaction->final_total - $this->getTotalPaid($transaction->id);
+            if ($due > 0) {
+                $total_due += $due;
+            }
+        }
+
+        return $total_due;
+    }
+
+    /**
      * Releases bulk ("pay contact due") payment allocations that no longer fit a
      * sell or purchase after it was edited, and re-distributes them to the
      * paying contact's other due transactions (leftover becomes advance balance).
@@ -5483,6 +5554,8 @@ class TransactionUtil extends Util
                                         DB::raw('SUM(transaction_payments.amount) as amount')
                                 )
                                 ->where('method', 'advance')
+                                //Bulk (pay contact due) advance payments are counted through their child payments
+                                ->whereNotNull('transaction_payments.transaction_id')
                                 ->get()
                                 ->sum('amount');
 
@@ -6165,11 +6238,13 @@ class TransactionUtil extends Util
         //payment type option is available on pay contact modal
         $is_reverse = $request->has('is_reverse') && $request->input('is_reverse') == 1 ? true : false;
 
-        $payment_types = $this->payment_types();
+        $payment_types = $this->payment_types(null, true);
 
         if (! array_key_exists($inputs['method'], $payment_types)) {
             throw new \Exception('Payment method not found');
         }
+        //Paying from the contact's advance balance: settles dues, never creates a new advance
+        $is_advance_method = $inputs['method'] == 'advance';
         $inputs['paid_on'] = $request->input('paid_on', \Carbon::now()->toDateTimeString());
         if ($format_data) {
             $inputs['paid_on'] = $this->uf_date($inputs['paid_on'], true);
@@ -6180,7 +6255,7 @@ class TransactionUtil extends Util
         $inputs['payment_for'] = $contact_id;
         $inputs['business_id'] = $business_id;
 
-        if (! $is_reverse) {
+        if (! $is_reverse && ! $is_advance_method) {
             $inputs['is_advance'] = 1;
         }
 
@@ -6198,6 +6273,19 @@ class TransactionUtil extends Util
             $due_payment_type = $contact->type == 'supplier' ? 'purchase' : 'sell';
         }
 
+        if ($is_advance_method) {
+            if ($is_reverse || ! in_array($due_payment_type, ['sell', 'purchase'])) {
+                throw new \Exception('Payment method not found');
+            }
+            if ($inputs['amount'] <= 0 || round($inputs['amount'], 4) > round($contact->balance, 4)) {
+                throw new AdvanceBalanceNotAvailable(__('lang_v1.required_advance_balance_not_available'));
+            }
+            $total_due = $this->getContactDueForPayAtOnce($contact->id, $due_payment_type);
+            if (round($inputs['amount'], 4) > round($total_due, 4)) {
+                throw new AdvanceBalanceNotAvailable(__('lang_v1.max_amount_to_be_paid_is', ['amount' => $this->num_f($total_due)]));
+            }
+        }
+
         $prefix_type = '';
         if ($contact->type == 'customer') {
             $prefix_type = 'sell_payment';
@@ -6210,7 +6298,7 @@ class TransactionUtil extends Util
 
         $inputs['payment_ref_no'] = $payment_ref_no;
 
-        if (! empty($request->input('account_id'))) {
+        if (! empty($request->input('account_id')) && ! $is_advance_method) {
             $inputs['account_id'] = $request->input('account_id');
         }
 
