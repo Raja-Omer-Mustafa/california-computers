@@ -30,8 +30,9 @@
                   {{ $contact_details->opening_balance }}</span><br>
                   <strong>@lang('lang_v1.opening_balance_due'): </strong>
                   <span class="display_currency" data-currency_symbol="true">
-                  {{ $ob_due }}</span>
+                  {{ $ob_due }}</span><br>
               @endif
+              @include('transaction_payment.partials.net_due_details', ['return_type' => 'purchase_return'])
           </div>
         </div>
         @elseif($due_payment_type == 'purchase_return')
@@ -66,8 +67,9 @@
                   {{ $contact_details->opening_balance }}</span><br>
                   <strong>@lang('lang_v1.opening_balance_due'): </strong>
                   <span class="display_currency" data-currency_symbol="true">
-                  {{ $ob_due }}</span>
+                  {{ $ob_due }}</span><br>
               @endif
+              @include('transaction_payment.partials.net_due_details', ['return_type' => 'sell_return'])
             </div>
           </div>
          @elseif(in_array($due_payment_type, ['sell_return']))
