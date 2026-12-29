@@ -66,6 +66,7 @@ $(document).ready(function() {
         $('#advance_balance_text').text(__currency_trans_from_en(data.balance), true);
         $('#advance_balance').val(data.balance);
         set_supplier_address(data);
+        set_advance_payment_method(data.balance);
     });
 
     //Quick add supplier
@@ -984,6 +985,22 @@ $(document).on('change', 'input.payment-amount', function() {
     var bal = grand_total - payment;
     $('#payment_due').text(__currency_trans_from_en(bal, true, true));
 });
+
+//Select advance payment method when the supplier has advance balance
+function set_advance_payment_method(balance) {
+    var payment_types_dropdown = $('#add_purchase_form .payment_types_dropdown');
+    if (!payment_types_dropdown.length || !payment_types_dropdown.find('option[value="advance"]').length) {
+        return;
+    }
+
+    if (parseFloat(balance) > 0) {
+        payment_types_dropdown.val('advance').trigger('change');
+    } else if (payment_types_dropdown.val() == 'advance') {
+        var fallback = payment_types_dropdown.find('option[value="cash"]').length ? 'cash' :
+            payment_types_dropdown.find('option[value!="advance"]').not('.hide').first().val();
+        payment_types_dropdown.val(fallback).trigger('change');
+    }
+}
 
 function update_table_sr_number() {
     var sr_number = 1;

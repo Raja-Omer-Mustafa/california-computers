@@ -338,10 +338,17 @@ class TransactionPaymentController extends Controller
 
                     $total_adjusted_amount = $adjusted_payments->sum('amount');
 
-                    //Get customer advance share from payment and deduct from advance balance
-                    $total_customer_advance = $payment->amount - $total_adjusted_amount;
-                    if ($total_customer_advance > 0) {
-                        $this->transactionUtil->updateContactBalance($payment->payment_for, $total_customer_advance, 'deduct');
+                    if ($payment->method == 'advance') {
+                        //Paid from advance balance: deleting the child payments and this payment
+                        //each give their amount back (DeleteAccountTransaction), but only the
+                        //child payments' share is still taken from the balance
+                        $this->transactionUtil->updateContactBalance($payment->payment_for, $payment->amount, 'deduct');
+                    } else {
+                        //Get customer advance share from payment and deduct from advance balance
+                        $total_customer_advance = $payment->amount - $total_adjusted_amount;
+                        if ($total_customer_advance > 0) {
+                            $this->transactionUtil->updateContactBalance($payment->payment_for, $total_customer_advance, 'deduct');
+                        }
                     }
 
                     //Delete all child payments
@@ -409,11 +416,20 @@ class TransactionPaymentController extends Controller
                 $payment_line->method = 'cash';
                 $payment_line->paid_on = \Carbon::now()->toDateTimeString();
 
+                //Pay purchases from the supplier's advance balance by default
+                $contact_balance = ! empty($transaction->contact) ? (float) $transaction->contact->balance : 0;
+                if ($transaction->type == 'purchase' && $contact_balance > 0 && isset($payment_types['advance'])) {
+                    $payment_line->method = 'advance';
+                    $payment_line->amount = min($amount, $contact_balance);
+                }
+
                 //Accounts
                 $accounts = $this->moduleUtil->accountsDropdown($business_id, true, false, true);
 
+                $max_amount = $amount;
+
                 $view = view('transaction_payment.payment_row')
-                ->with(compact('transaction', 'payment_types', 'payment_line', 'amount_formated', 'accounts'))->render();
+                ->with(compact('transaction', 'payment_types', 'payment_line', 'amount_formated', 'accounts', 'max_amount'))->render();
 
                 $output = ['status' => 'due',
                     'view' => $view, ];
@@ -481,6 +497,7 @@ class TransactionPaymentController extends Controller
 
             //Query for opening balance details
             $query->addSelect(
+                'contacts.balance',
                 DB::raw("SUM(IF(t.type = 'opening_balance', final_total, 0)) as opening_balance"),
                 DB::raw("SUM(IF(t.type = 'opening_balance', (SELECT SUM(amount) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as opening_balance_paid")
             );
@@ -537,7 +554,12 @@ class TransactionPaymentController extends Controller
             $payment_line->method = 'cash';
             $payment_line->paid_on = \Carbon::now()->toDateTimeString();
 
-            $payment_types = $this->transactionUtil->payment_types(null, false, $business_id);
+            //Paying from advance balance is possible only for dues, not for refunds
+            $show_advance = in_array($due_payment_type, ['sell', 'purchase']) && $contact_details->balance > 0;
+            $payment_types = $this->transactionUtil->payment_types(null, $show_advance, $business_id);
+            if ($show_advance) {
+                $payment_line->method = 'advance';
+            }
 
             //Accounts
             $accounts = $this->moduleUtil->accountsDropdown($business_id, true);
@@ -589,6 +611,12 @@ class TransactionPaymentController extends Controller
             DB::commit();
             $output = ['success' => true,
                 'msg' => __('purchase.payment_added_success'),
+            ];
+        } catch (AdvanceBalanceNotAvailable $e) {
+            DB::rollBack();
+
+            $output = ['success' => false,
+                'msg' => $e->getMessage(),
             ];
         } catch (\Exception $e) {
             DB::rollBack();
