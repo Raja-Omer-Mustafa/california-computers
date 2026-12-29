@@ -32,6 +32,10 @@
                   <span class="display_currency" data-currency_symbol="true">
                   {{ $ob_due }}</span>
               @endif
+              @if(isset($payment_types['advance']))
+                  <br><strong>@lang('lang_v1.advance_balance'): </strong>
+                  <span class="display_currency" data-currency_symbol="true">{{ $contact_details->balance }}</span>
+              @endif
           </div>
         </div>
         @elseif($due_payment_type == 'purchase_return')
@@ -67,6 +71,10 @@
                   <strong>@lang('lang_v1.opening_balance_due'): </strong>
                   <span class="display_currency" data-currency_symbol="true">
                   {{ $ob_due }}</span>
+              @endif
+              @if(isset($payment_types['advance']))
+                  <br><strong>@lang('lang_v1.advance_balance'): </strong>
+                  <span class="display_currency" data-currency_symbol="true">{{ $contact_details->balance }}</span>
               @endif
             </div>
           </div>
@@ -244,5 +252,42 @@
 
     {!! Form::close() !!}
 
+    @if(isset($payment_types['advance']))
+      @php
+        $max_advance_amount = (float) min($contact_details->balance, max($payment_line->amount, 0));
+        $max_advance_msg = __('lang_v1.max_amount_to_be_paid_is', ['amount' => number_format($max_advance_amount, session('business.currency_precision', 2), session('currency')['decimal_separator'], session('currency')['thousand_separator'])]);
+      @endphp
+      <script type="text/javascript">
+        $('form#pay_contact_due_form select[name="method"]').on('change', function() {
+          var $amount = $('form#pay_contact_due_form .payment_amount');
+          if (typeof $amount.rules != 'function' || !$amount.closest('form').data('validator')) {
+            return;
+          }
+          if ($(this).val() == 'advance') {
+            $amount.data('msg-max-value', @json($max_advance_msg));
+            $amount.rules('add', {'max-value': {{ $max_advance_amount }}});
+            if (__read_number($amount) > {{ $max_advance_amount }}) {
+              $amount.data('amount-before-advance', $amount.val());
+              __write_number($amount, {{ $max_advance_amount }});
+            }
+            $('form#pay_contact_due_form #account_id').val('').trigger('change').prop('disabled', true);
+          } else {
+            $amount.rules('remove', 'max-value');
+            //Give back the due amount that was cut to the advance balance
+            if ($amount.data('amount-before-advance')) {
+              $amount.val($amount.data('amount-before-advance'));
+              $amount.removeData('amount-before-advance');
+            }
+            $('form#pay_contact_due_form #account_id').prop('disabled', false);
+          }
+          $amount.valid();
+        });
+
+        //Advance is selected by default: apply its limit once the form validator is ready
+        $('.pay_contact_due_modal').one('shown.bs.modal', function() {
+          $('form#pay_contact_due_form select[name="method"]').trigger('change');
+        });
+      </script>
+    @endif
   </div><!-- /.modal-content -->
 </div><!-- /.modal-dialog -->
