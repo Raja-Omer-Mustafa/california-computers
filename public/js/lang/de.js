@@ -111,6 +111,7 @@ LANG = {
 "min_order_total_error": "Die Mindestbestellmenge sollte betragen :min_order to redeem :rp_name", 
 "this_year": "Dieses Jahr", 
 "last_year": "Vergangenes Jahr", 
+"current_and_last_year": "Dieses und vergangenes Jahr",
 "last_financial_year": "Letztes Geschäftsjahr", 
 "this_month_last_year": "Diesen Monat im letzten Jahr", 
 'enter_pin_here': 'PIN hier eingeben',

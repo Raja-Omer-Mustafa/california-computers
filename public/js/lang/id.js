@@ -109,6 +109,7 @@ LANG = {
     "min_order_total_error": "Total pesanan minimum harus :min_order untuk ditebus :rp_name", 
     "this_year": "Tahun ini", 
     "last_year": "Tahun lalu", 
+    "current_and_last_year": "Tahun ini dan tahun lalu",
     "last_financial_year": "Tahun keuangan terakhir", 
     "this_month_last_year": "Bulan ini tahun lalu", 
     'enter_pin_here': 'Masukkan PIN Di Sini',

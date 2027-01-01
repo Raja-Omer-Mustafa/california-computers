@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "Minimale besteltotaal moet zijn :min_order om in te wisselen :rp_name", 
 "this_year": "Dit jaar", 
 "last_year": "Afgelopen jaar", 
+"current_and_last_year": "Dit jaar en afgelopen jaar",
 "last_financial_year": "Laatste boekjaar", 
 "this_month_last_year": "Deze maand vorig jaar", 
 'enter_pin_here': 'Voer Pin Hier In',

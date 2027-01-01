@@ -325,6 +325,10 @@ ranges[LANG.last_year] = [
     moment().startOf('year').subtract(1, 'year'),
     moment().endOf('year').subtract(1, 'year'),
 ];
+ranges[LANG.current_and_last_year] = [
+    moment().subtract(1, 'year').startOf('year'),
+    moment().endOf('year'),
+];
 ranges[LANG.this_financial_year] = [financial_year.start, financial_year.end];
 ranges[LANG.last_financial_year] = [
     moment(financial_year.start._i).subtract(1, 'year'),
@@ -333,8 +337,8 @@ ranges[LANG.last_financial_year] = [
 
 var dateRangeSettings = {
     ranges: ranges,
-    startDate: financial_year.start,
-    endDate: financial_year.end,
+    startDate: ranges[LANG.current_and_last_year][0],
+    endDate: ranges[LANG.current_and_last_year][1],
     locale: {
         cancelLabel: LANG.clear,
         applyLabel: LANG.apply,

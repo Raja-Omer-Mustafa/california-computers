@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "Minimum sipariş toplamı itfa edilecek :min_order :rp_name", 
 "this_year": "Bu yıl", 
 "last_year": "Geçen yıl", 
+"current_and_last_year": "Bu yıl ve geçen yıl",
 "last_financial_year": "Son mali yıl", 
 "this_month_last_year": "Geçen ay bu ay", 
 'enter_pin_here': "PIN'i Buraya Girin",

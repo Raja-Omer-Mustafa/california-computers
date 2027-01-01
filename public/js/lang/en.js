@@ -109,6 +109,7 @@ LANG = {
     'min_order_total_error': 'Minimum order total should be :min_order to redeem :rp_name',
     'this_year': 'This Year',
     'last_year': 'Last Year',
+    'current_and_last_year': 'Current and last year',
     'last_financial_year': 'Last financial year',
     'this_month_last_year': 'This month last year',
     'edit' : 'Edit',

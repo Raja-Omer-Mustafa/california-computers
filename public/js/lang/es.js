@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "El pedido mínimo total debe ser :min_order para canjear :rp_name", 
 "this_year": "Este año", 
 "last_year": "El año pasado", 
+"current_and_last_year": "Este año y el pasado",
 "last_financial_year": "Último ejercicio financiero", 
 "this_month_last_year": "Este mes el año pasado",  
 'enter_pin_here': 'Ingrese el PIN aquí',
