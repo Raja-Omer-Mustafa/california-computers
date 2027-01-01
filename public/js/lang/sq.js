@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "Totali i porosisë minimale duhet të jetë :min_order për të riblerur :rp_name", 
 "this_year": "Kete vit", 
 "last_year": "Vitin e kaluar", 
+"current_and_last_year": "Këtë vit dhe vitin e kaluar",
 "last_financial_year": "Viti i fundit financiar", 
 "this_month_last_year": "Këtë muaj vitin e kaluar", 
 'enter_pin_here': 'Vendosni PIN-in këtu',

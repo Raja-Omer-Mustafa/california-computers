@@ -109,6 +109,7 @@ LANG = {
 'min_order_total_error': 'Tổng số đơn đặt hàng tối thiểu phải là :min_order để đổi :rp_name',
 'this_year': 'Năm nay',
 'last_year': 'Năm ngoái',
+'current_and_last_year': 'Năm nay và năm ngoái',
 'last_financial_year': 'Năm tài chính trước',
 'this_month_last_year': 'Tháng này năm trước',
 'edit': 'Biên tập',

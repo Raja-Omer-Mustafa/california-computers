@@ -109,6 +109,7 @@ LANG = {
 'min_order_total_error': 'Totalul minim al comenzii ar trebui să fie :min_order pentru a valorifica :rp_name',
 'this_year': 'Anul acesta',
 'last_year': 'Anul trecut',
+'current_and_last_year': 'Anul acesta și anul trecut',
 'last_financial_year': 'Ultimul exercițiu financiar',
 'this_month_last_year': 'Luna aceasta anul trecut',
 'edit': 'Editați | ×',

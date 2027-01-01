@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "न्यूनतम आदेश कुल होना चाहिए :min_order को रिडीम करने के लिए :rp_name", 
 "this_year": "इस साल", 
 "last_year": "पिछले साल", 
+"current_and_last_year": "इस साल और पिछले साल",
 "last_financial_year": "अंतिम वित्तीय वर्ष", 
 "this_month_last_year": "इस महीने पिछले साल", 
 'enter_pin_here': 'यहाँ पिन दर्ज करें',

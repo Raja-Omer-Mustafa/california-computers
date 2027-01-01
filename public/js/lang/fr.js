@@ -109,6 +109,7 @@ LANG = {
 "min_order_total_error": "Le montant minimum de commande doit être :min_order pour échanger :rp_name", 
 "this_year": "Cette année", 
 "last_year": "L'année dernière", 
+"current_and_last_year": "Cette année et l'année dernière",
 "last_financial_year": "Dernier exercice", 
 "this_month_last_year": "Ce mois l'année dernière",
 'enter_pin_here': 'Entrez le code PIN ici',

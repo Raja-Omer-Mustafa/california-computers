@@ -111,6 +111,7 @@ LANG = {
     "min_order_total_error": "يجب أن يكون إجمالي الطلب الأدنى :min_order to redeem :rp_name", 
     "this_year": "هذه السنة", 
     "last_year": "العام الماضي", 
+    "current_and_last_year": "العام الحالي والماضي",
     "last_financial_year": "السنة المالية الماضية", 
     "this_month_last_year": "هذا الشهر من العام الماضي", 
     'enter_pin_here': 'أدخل الرقم السري هنا',

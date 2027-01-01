@@ -109,6 +109,7 @@ LANG = {
 'min_order_total_error': '最低订单总额应为 :min_order 以赎回 :rp_name',
 'this_year': '今年',
 'last_year': '去年',
+'current_and_last_year': '今年和去年',
 'last_financial_year': '上一个财政年度',
 'this_month_last_year': '去年这个月',
 'edit': '编辑',

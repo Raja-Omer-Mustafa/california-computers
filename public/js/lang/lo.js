@@ -109,6 +109,7 @@ LANG = {
 'min_order_total_error': 'ຈໍານວນຄໍາສັ່ງຂັ້ນຕ່ໍາຄວນຈະເປັນ :min_order ເພື່ອແລກ :rp_name',
 'this_year': 'ປີນີ້',
 'last_year': 'ປີທີ່ແລ້ວ',
+'current_and_last_year': 'ປີນີ້ ແລະ ປີທີ່ແລ້ວ',
 'last_financial_year': 'ປີການເງິນທີ່ຜ່ານມາ',
 'this_month_last_year': 'ເດືອນນີ້ປີກາຍນີ້',
 'edit': 'ແກ້ໄຂ',
